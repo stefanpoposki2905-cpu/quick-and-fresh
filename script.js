@@ -1,48 +1,70 @@
+// ===== Company details =====
+// Fill these in once; they appear on the legal page in every language.
+// The Law on Electronic Commerce requires them to be shown on the website.
+const COMPANY = {
+    name: "[ПОЛНО ИМЕ НА ФИРМАТА, нпр. Quick&Fresh ДООЕЛ Скопје]",
+    address: "[РЕГИСТРИРАНА АДРЕСА НА СЕДИШТЕ]",
+    embs: "[ЕМБС]",
+    edb: "[ЕДБ]",
+    email: "contact@quickandfresh.mk",
+    phone: "+389 71 239 051"
+};
 
-// Find all language buttons
+const LANGUAGES = ["mk", "en", "sq"];
+const STORAGE_KEY = "quickfresh-language";
 const languageButtons = document.querySelectorAll(".lang-btn");
 
-// Function to translate the website
-async function changeLanguage(language) {
-    const response = await fetch(`translations/${language}.json`);
-    const translations = await response.json();
-
+function changeLanguage(language) {
+    // Plain text: <p data-i18n="heroTitle">
     document.querySelectorAll("[data-i18n]").forEach(element => {
-        const key = element.dataset.i18n;
-
-        if (translations[key] !== undefined) {
-            element.textContent = translations[key];
-        }
+        const text = TRANSLATIONS[element.dataset.i18n];
+        if (text) element.textContent = text[language];
     });
 
-    // Highlight the selected language button
+    // Attributes: <a data-i18n-attr="aria-label:callLabel">
+    document.querySelectorAll("[data-i18n-attr]").forEach(element => {
+        const [attribute, key] = element.dataset.i18nAttr.split(":");
+        const text = TRANSLATIONS[key];
+        if (text) element.setAttribute(attribute, text[language]);
+    });
+
+    // Long texts (legal page) are written per language: <div data-lang-block lang="en">
+    document.querySelectorAll("[data-lang-block]").forEach(block => {
+        block.hidden = block.lang !== language;
+    });
+
+    // Links like legal.html#privacy go to the heading in the visible language
+    document.querySelectorAll("[data-anchor]").forEach(heading => {
+        const visible = !heading.closest("[hidden]");
+        if (visible) heading.id = heading.dataset.anchor;
+        else heading.removeAttribute("id");
+    });
+
     languageButtons.forEach(button => {
-        const selected = button.dataset.lang === language;
-
-        button.classList.toggle("active", selected);
-        button.setAttribute("aria-pressed", selected);
+        button.setAttribute("aria-pressed", button.dataset.lang === language);
     });
 
-    // Update the HTML language
     document.documentElement.lang = language;
-
-    // Remember the selected language
-    localStorage.setItem("quickfresh-language", language);
+    localStorage.setItem(STORAGE_KEY, language);
 }
 
-// Listen for clicks on the language buttons
 languageButtons.forEach(button => {
-    button.addEventListener("click", () => {
-        changeLanguage(button.dataset.lang);
-    });
+    button.addEventListener("click", () => changeLanguage(button.dataset.lang));
 });
 
-// Restore the saved language when the page loads
+// Company details and current year
+document.querySelectorAll("[data-company]").forEach(element => {
+    element.textContent = COMPANY[element.dataset.company];
+});
+document.querySelectorAll("[data-year]").forEach(element => {
+    element.textContent = new Date().getFullYear();
+});
 
-const savedLanguage = localStorage.getItem("quickfresh-language");
+// Restore the saved language (Macedonian by default)
+const savedLanguage = localStorage.getItem(STORAGE_KEY);
+changeLanguage(LANGUAGES.includes(savedLanguage) ? savedLanguage : "mk");
 
-if (["mk", "en", "sq"].includes(savedLanguage)) {
-    changeLanguage(savedLanguage);
-} else {
-    changeLanguage("mk");
+// Headings on the legal page only get their id now, so jump to the requested one
+if (location.hash) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
